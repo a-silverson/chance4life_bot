@@ -1,0 +1,21 @@
+@FILEID = AgACAgIAAxkBAAK3LmdPinBQ9NgZjOKKVT85MNKIpwLrAALZ5DEbmQuASkky9-xEPezpAQADAgADcwADNgQ
+@TOKEM = bot567293979:AAFLb0nNx9dZti48qAJ-Oqxi08RqXL-sGZA
+
+@GROUP = @Trybo_support_staging
+@GROUP_ID =2404473460
+GET https://api.telegram.org/file/{{TOKEM}}/photos/file_0.jpg
+
+###
+POST https://api.telegram.org/file/{{TOKEM}}/{{FILEID}}
+
+
+###
+GET https://api.telegram.org/file/bot567293979:AAFLb0nNx9dZti48qAJ-Oqxi08RqXL-sGZA/photos/file_3.jpg
+
+###
+
+POST https://api.telegram.org/{{TOKEM}}/createForumTopic?chat_id="@Trybo_support_staging"&name=Test1231231
+
+###
+
+POST https://api.telegram.org/{{TOKEM}}/getChatMemberCount?chat_id=-1002404473460
