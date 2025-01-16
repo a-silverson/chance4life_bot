@@ -6,7 +6,6 @@ import (
 )
 
 type dialogs struct {
-	// fsmMap  map[string]FsmInterface
 	current FsmInterface
 	db      Db
 }
@@ -17,8 +16,11 @@ func NewDialogs(db Db) (*dialogs, error) {
 	if err != nil {
 		return nil, err
 	}
-	howDoesItWork(main)
-	operations(main)
+	main.SetInitState(InitState)
+	op := NewOperationsDialog(db)
+	info := NewHowDoesItWorks(db)
+	main.Merge(op.Get())
+	main.Merge(info.Get())
 
 	return &dialogs{
 		current: main,
@@ -26,7 +28,7 @@ func NewDialogs(db Db) (*dialogs, error) {
 	}, nil
 }
 
-func (d *dialogs) Process(user *models.User, event fsm.Event) (*fsm.StateStruct, error) {
+func (d *dialogs) Process(user *models.User, msgr fsm.Messenger, event fsm.Event) (*fsm.ProcessResult, error) {
 	user, err := d.db.CreateUser(user)
 	if err != nil {
 		return nil, err
@@ -34,7 +36,7 @@ func (d *dialogs) Process(user *models.User, event fsm.Event) (*fsm.StateStruct,
 
 	current, _ := d.db.GetUserFsmState(user.TgID)
 
-	result, err := d.current.Process(user, current, event)
+	result, err := d.current.Process(user, msgr, current, event)
 	if err != nil {
 		return nil, err
 	}
@@ -42,5 +44,5 @@ func (d *dialogs) Process(user *models.User, event fsm.Event) (*fsm.StateStruct,
 	if err != nil {
 		return nil, err
 	}
-	return &result.StateStruct, nil
+	return result, nil
 }

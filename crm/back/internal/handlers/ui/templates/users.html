@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drives</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+    table {
+      width: 50%;
+      border-collapse: collapse;
+      margin: 0 auto;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+    th {
+      background-color: #f4f4f4;
+    }
+    tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+    tr:hover {
+      background-color: #f1f1f1;
+    }
+  </style>
+</head>
+<body>
+  <h1 style="text-align: center;">Drivers</h1>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Telegram ID</th>
+        <th>First Name</th>
+        <th>Last Name</th>
+        <th>Username</th>
+        <th>Full Name</th>
+        <th>Phone Number</th>
+        <th>Balance</th>
+        <th>Withdrawals Status</th>
+        <th>Withdrawals UpdatedAt</th>
+        <th>Debt days</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .}}
+      <tr>
+        <td>{{.ID}}</td>
+        <td>{{.TelegramID}}</td>
+        <td>{{.FirstName}}</td>
+        <td>{{.LastName}}</td>
+        <td>{{.Username}}</td>
+        <td>{{.FullName}}</td>
+        <td>{{.PhoneNumber}}</td>
+        <td>{{.Balance}}</td>
+        <td>{{.WithdrawalsStatus}}</td>
+        <td>{{.WithdrawalsUpdatedAt}}</td>
+        <td>{{.Debt}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</body>
+</html>

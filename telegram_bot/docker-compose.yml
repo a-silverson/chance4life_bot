@@ -1,0 +1,20 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  bot:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: telegram_bot
+    env_file:
+      - .env
+    restart: always
+    volumes:
+      - ./:/app
+    networks:
+      - bot-network
+
+networks:
+  bot-network:
+    driver: bridge

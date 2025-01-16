@@ -3,20 +3,24 @@ package fsm
 import "bot/internal/models"
 
 type ProcessResult struct {
-	StateStruct
+	Message
 	NextState string
 }
 type StateStruct struct {
-	Text         []string
-	ButtonList   []string
-	CallbackText func(user *models.User, pushedButton string) (string, error)
-	CallbackPic  func(user *models.User, pushedButton string) (string, error)
+	GetMessage   func(user *models.User, msgr Messenger) Message
+	CallbackText func(user *models.User, msgr Messenger, pushedButton string) (string, error)
+	CallbackPic  func(user *models.User, msgr Messenger, pushedButton string) (string, error)
 }
 
-func (p *StateStruct) GetText() []string {
-	return p.Text
+type Message struct {
+	Text       []string
+	ButtonList [][]string
 }
 
-func (p *StateStruct) GetButtonList() []string {
-	return p.ButtonList
+func (m *Message) GetText() []string {
+	return m.Text
+}
+
+func (m *Message) GetButtonList() [][]string {
+	return m.ButtonList
 }

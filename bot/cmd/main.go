@@ -4,6 +4,7 @@ import (
 	"bot/internal/config"
 	"bot/internal/dialogs"
 	"bot/internal/fsm"
+	"bot/internal/messanger"
 	"bot/internal/models"
 	"bot/internal/storage"
 	"fmt"
@@ -43,10 +44,8 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
-	for update := range updates {
-		fmt.Println(update)
-		// fmt.Println(update.Message.SenderChat)
 
+	for update := range updates {
 		if update.Message != nil { // If we got a message
 			if update.Message.Chat.ID == config.SupportGroup {
 				fmt.Println(update.Message.Chat.ID)
@@ -81,8 +80,9 @@ func main() {
 					log.Println(err.Error())
 				}
 			}
+			m := messanger.NewMessenger(bot, config.SupportGroup, update.Message.Chat.ID)
 
-			state, err := d.Process(user, fsm.Event{
+			state, err := d.Process(user, m, fsm.Event{
 				Text: update.Message.Text,
 				Pic:  fileLink,
 			})
@@ -90,30 +90,11 @@ func main() {
 				log.Println(err.Error())
 				continue
 			}
-			msg.Text = ""
-			for _, text := range state.GetText() {
-				msg.Text += text
-				msg.Text += "\n"
-			}
 
-			rows := make([]tgbotapi.KeyboardButton, 0)
-			for _, button := range state.GetButtonList() {
-				rows = append(rows, tgbotapi.NewKeyboardButton(button))
-			}
-
-			msg.ReplyMarkup = tgbotapi.NewOneTimeReplyKeyboard(
-				rows,
-			)
-			// msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
-			// 	tgbotapi.NewInlineKeyboardRow(
-			// 		tgbotapi.NewInlineKeyboardButtonData("Подробнее", "more"),
-			// 		tgbotapi.NewInlineKeyboardButtonData("Ну так подробно", "less"),
-			// 	),
-			// )
-			// msg.ReplyMarkup = tgbotapi.NewKeyboardButtonContact("Отправить контакт")
-
-			msg.ParseMode = tgbotapi.ModeMarkdownV2
-			bot.Send(msg)
+			m.SendMessage(update.Message.Chat.ID, messanger.Message{
+				Text:    state.Text,
+				Buttons: state.ButtonList,
+			})
 		}
 	}
 }

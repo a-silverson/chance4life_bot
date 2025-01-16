@@ -1,0 +1,11 @@
+POST http://localhost:8080/api/login
+
+{
+    "email": "admin",
+    "password": "admin"
+}
+
+
+###
+GET http://localhost:8080/users
+Cookie: token=ZXlKaGJHY2lPaUpJVXpJMU5pSXNJblI1Y0NJNklrcFhWQ0o5LmV5SmxlSEFpT2pFM016VXpNek0wTXprc0luVnpaWEp1WVcxbElqb2lZWEowWlcwaWZRLmxHZ1VVTS1RdkZjNDZxal9pWnJoNUh5XzhoU3ctOXphMjlBX0h1c3QxX2s

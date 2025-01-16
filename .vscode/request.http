@@ -19,3 +19,6 @@ POST https://api.telegram.org/{{TOKEM}}/createForumTopic?chat_id="@Trybo_support
 ###
 
 POST https://api.telegram.org/{{TOKEM}}/getChatMemberCount?chat_id=-1002404473460
+
+###
+GET https://crm-traybo.com/users

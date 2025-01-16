@@ -15,4 +15,4 @@ run-remote:
 kill-remote:
 	ssh $(DEPLOY_USER)@$(DEPLOY_HOST) "pkill $(APP_NAME)" 
 
-deploy-run: kill-remote deploy run-remote
+deploy-run: build-linux deploy run-remote
