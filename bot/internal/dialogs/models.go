@@ -23,7 +23,14 @@ type Db interface {
 	GetUserFsmState(userTgID int64) (string, error)
 	UploadDriverLicense(userID string, pic []byte) error
 	UploadIncomeScreenshot(userID string, company string, pic []byte) error
+
 	GetSetBalance(ctx context.Context, userID string, defaultBalance int) (int, error)
-	GetWithdrawalsByUserID(ctx context.Context, userID string) (*models.Withdrawal, error)
-	GetWithdrawalsByUserIDandStatus(ctx context.Context, userID string, status []string) (*models.WithdrawalStatusStat, error)
+	GetWithdrawalsByUserIDLast(ctx context.Context, userID string) (*models.Withdrawal, error)
+	GetWithdrawalsByUserIDAndStatus(ctx context.Context, userID string, status []string) (*models.Withdrawal, error)
+	GetWithdrawalsStatByUserIDAndStatus(ctx context.Context, userID string, status []string) (*models.WithdrawalStatusStat, error)
+	CreateWithdrawals(ctx context.Context, userID string, value int, eWallet string) error
+
+	UpdateWithdrawalPhone(ctx context.Context, userID string, phoneNumber string) error
+
+	GetOrCreateSupportTopic(userID string) (int64, error)
 }

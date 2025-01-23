@@ -19,6 +19,10 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
+	supportBot, err := tgbotapi.NewBotAPI(config.SupportBot)
+	if err != nil {
+		log.Panic(err)
+	}
 
 	bot.Debug = true
 
@@ -80,7 +84,7 @@ func main() {
 					log.Println(err.Error())
 				}
 			}
-			m := messanger.NewMessenger(bot, config.SupportGroup, update.Message.Chat.ID)
+			m := messanger.NewMessenger(bot, supportBot, config.SupportGroup, update.Message.Chat.ID)
 
 			state, err := d.Process(user, m, fsm.Event{
 				Text: update.Message.Text,

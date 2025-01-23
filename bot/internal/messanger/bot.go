@@ -2,11 +2,13 @@ package messanger
 
 import (
 	tgbotapi "bot/internal/go-telegram-bot-api/telegram-bot-api/v5"
+	"fmt"
 	"strings"
 )
 
 type messenger struct {
 	Bot           *tgbotapi.BotAPI
+	supportBot    *tgbotapi.BotAPI
 	supportChatID int64
 	userChatID    int64
 }
@@ -16,12 +18,15 @@ type Message struct {
 	Buttons [][]string
 }
 
-func NewMessenger(bot *tgbotapi.BotAPI, supportChat, userChat int64) *messenger {
-	return &messenger{
+func NewMessenger(bot *tgbotapi.BotAPI, supportBot *tgbotapi.BotAPI, supportChat, userChat int64) *messenger {
+	m := &messenger{
 		Bot:           bot,
+		supportBot:    supportBot,
 		supportChatID: supportChat,
 		userChatID:    userChat,
 	}
+	go m.background()
+	return m
 }
 
 func (m *messenger) SendMessage(chatID int64, msg Message) {
@@ -78,11 +83,59 @@ func (m *messenger) SendMessageToUser(text []string, buttonsList [][]string) err
 	return nil
 }
 
-func (m *messenger) SendMessageToSupport(text []string, buttonsList [][]string) error {
+func (m *messenger) SendMessageToSupport(threadID int64, text []string, buttonsList []ButtonWithCallback) error {
+	threadID = 470
 	msg := Message{
-		Text:    text,
-		Buttons: buttonsList,
+		Text: text,
+		// Buttons: buttonsList,
 	}
-	m.SendMessage(m.supportChatID, msg)
+	botText := prepareText(msg.Text)
+	msgBot := tgbotapi.NewMessage(m.supportChatID, botText)
+	msgBot.MessageThreadId = threadID
+	msgBot.ParseMode = tgbotapi.ModeMarkdownV2
+	btns := []tgbotapi.InlineKeyboardButton{}
+	for _, btn := range buttonsList {
+		btns = append(btns, tgbotapi.InlineKeyboardButton{
+			Text:         btn.Text,
+			CallbackData: &btn.CallbackData,
+		})
+	}
+	msgBot.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(btns)
+
+	mes, err := m.supportBot.Send(msgBot)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(mes)
+	// m.SendMessage(m.supportChatID, msg)
 	return nil
+}
+
+func (m *messenger) background() {
+	u := tgbotapi.NewUpdate(0)
+	u.Timeout = 60
+
+	updates := m.supportBot.GetUpdatesChan(u)
+	for update := range updates {
+		if update.CallbackQuery == nil {
+			continue
+		}
+		chatID := update.CallbackQuery.Message.Chat.ID
+		messageID := update.CallbackQuery.Message.MessageID
+		data := update.CallbackQuery.Data
+		msg := tgbotapi.NewEditMessageText(chatID, messageID, update.CallbackQuery.Message.Text+"|"+data)
+		m.supportBot.Send(msg)
+		fmt.Println(msg)
+		// update.EditedMessage = &tgbotapi.Message{
+		// 	Chat: &tgbotapi.Chat{
+		// 		ID: m.supportChatID,
+		// 	},
+		// }
+		// if update.Message != nil {
+		// 	if update.Message.Chat.ID == m.supportChatID {
+
+		// 		// return m.supportBot.Send(msg)
+		// 	}
+		// }
+	}
 }

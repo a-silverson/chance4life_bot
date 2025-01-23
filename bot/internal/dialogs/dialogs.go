@@ -3,6 +3,7 @@ package dialogs
 import (
 	"bot/internal/fsm"
 	"bot/internal/models"
+	"log"
 )
 
 type dialogs struct {
@@ -34,7 +35,10 @@ func (d *dialogs) Process(user *models.User, msgr fsm.Messenger, event fsm.Event
 		return nil, err
 	}
 
-	current, _ := d.db.GetUserFsmState(user.TgID)
+	current, err := d.db.GetUserFsmState(user.TgID)
+	if err != nil {
+		log.Println(err.Error())
+	}
 
 	result, err := d.current.Process(user, msgr, current, event)
 	if err != nil {

@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 )
 
 func (s *pcq) GetSetBalance(ctx context.Context, userID string, defaultBalance int) (int, error) {
@@ -19,19 +18,22 @@ func (s *pcq) GetSetBalance(ctx context.Context, userID string, defaultBalance i
 		}
 		tx.Commit()
 	}()
-	rows := &sql.Rows{}
-	rows, err = tx.QueryContext(ctx,
-		`Insert into balance (user_id, amount) values ($1, $2) 
-		on conflict (user_id) do nothing;`, userID, defaultBalance)
+	// rows := &sql.Rows{}
+	rows, err := tx.QueryContext(ctx,
+		`Insert into balances (
+			user_id, balance_value, created_at, updated_at) values ($1, $2, now(), now()) 
+			ON CONFLICT (user_id) DO NOTHING;`, userID, defaultBalance)
 	if err != nil {
 		return 0, err
 	}
 	rows.Close()
-	rows, err = tx.QueryContext(ctx, `Select amount from balance where user_id = $1`, userID)
+
+	rows, err = tx.QueryContext(ctx, `Select balance_value from balances where user_id = $1`, userID)
 	if err != nil {
 		return 0, err
 	}
 	defer rows.Close()
+
 	if rows.Next() {
 		err = rows.Scan(&balance)
 		if err != nil {

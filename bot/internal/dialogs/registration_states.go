@@ -6,8 +6,22 @@ import (
 	"strings"
 )
 
+var lang = "es"
+
 func initMessage() func(user *models.User, msgr fsm.Messenger) fsm.Message {
 	return func(user *models.User, msgr fsm.Messenger) fsm.Message {
+		if lang == "es" {
+			return fsm.Message{
+				Text: []string{
+					`¡Hola! 👋\n\n`,
+					`¿Trabajas en taxis o entregas y quieres tener siempre un poco de dinero "en mano" 💰 para estar tranquilo? 😌 ¡Te ayudamos! `,
+					`Nuestro servicio proporciona dinero cada día: simplemente confirma tu trabajo en la aplicación y obtén acceso a la suma que necesites.\n\n`,
+					`¡Empieza ahora mismo — es fácil y conveniente! 🚀\n\n`,
+					`Si tienes alguna pregunta, ¡el bot siempre está listo para ayudar! 🤖`,
+				},
+				ButtonList: [][]string{{"Comenzar registro", "🚀 ¿Cómo funciona el servicio?"}},
+			}
+		}
 		return fsm.Message{
 			Text: []string{
 				`*Hi*! 👋`,
@@ -24,9 +38,9 @@ func initMessage() func(user *models.User, msgr fsm.Messenger) fsm.Message {
 }
 
 func initCallback(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-	if pushedButton == "Start registration" {
+	if pushedButton == "Start registration" || pushedButton == "Comenzar registro" {
 		return RegistrationState, nil
-	} else if strings.Contains(pushedButton, "How does the service work?") {
+	} else if strings.Contains(pushedButton, "How does the service work?") || strings.Contains(pushedButton, "¿Cómo funciona el servicio?") {
 		return howDoesItWorkState, nil
 	}
 	return InitState, nil

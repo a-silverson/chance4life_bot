@@ -33,6 +33,11 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(RegistrationState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{`😊 ¡Conozcámonos primero! Por favor, indica tu nombre completo, por ejemplo, Pedro Leone.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{`Let's get to know each other first! Please state your full name, for example, Pedro Leone.`},
 			}
@@ -48,6 +53,11 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(TheNameIsToShortState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{`¡Lamentablemente, el nombre es demasiado corto! Por favor, indica tu nombre completo, por ejemplo, Pedro Leone.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{`Unfortunately, the name is too short! Please enter your full name, for example, Pedro Leone.`},
 			}
@@ -63,14 +73,21 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(GetProfessionState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text:       []string{`¡Cuéntanos, ¿a qué te dedicas?`},
+					ButtonList: [][]string{{`📦 Soy repartidor`, `🚖 Soy taxista`}},
+				}
+			}
 			return fsm.Message{
 				Text:       []string{`Tell us, what do you do?`},
 				ButtonList: [][]string{{`📦 I am a deliver`, `🚖 I am a driver`}},
 			}
 		},
+
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
 
-			if strings.Contains(pushedButton, "driver") {
+			if strings.Contains(pushedButton, "driver") || strings.Contains(pushedButton, "taxista") {
 				user.Profession = "taxi"
 				db.UpdateUser(user)
 				return GetDriverLicenseState, nil
@@ -81,6 +98,16 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(GetPhoneState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{
+						`Por favor, indica tu número de teléfono (por ejemplo, +51987654321):`,
+						``,
+						`⚠️ Asegúrate de que el número de teléfono esté en el formato: +51 y nueve dígitos consecutivos, como en el ejemplo.`,
+						``,
+						`💳 Ten en cuenta que el número de teléfono debe estar vinculado a una cuenta bancaria, ya que transferiremos el dinero allí.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{
 					`Please enter your phone number (e.g. +51987654321):`,
@@ -101,6 +128,12 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(GetDriverLicenseState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{
+						`¡Ahora necesitamos confirmar que eres un conductor! 🚗 Por favor, sube una foto de tu licencia de conducir como en el ejemplo.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{
 					`Now we need to confirm that you are a driver. 🚗 Please upload a photo of your driver's license as in the example.'`,
@@ -114,9 +147,13 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		if err != nil {
 			return WrongDriverLicense, err
 		}
-		db.UploadDriverLicense(user.ID, binary)
+		err = db.UploadDriverLicense(user.ID, binary)
+		if err != nil {
+			log.Printf("upload driver license error: %v", err)
+		}
 		if verifyDriverLicense(fileLink) {
-			user.Status = "registered"
+			status := "REGISTERED"
+			user.Status = &status
 			db.UpdateUser(user)
 			return IncomeVerificationState, nil
 		}
@@ -125,7 +162,16 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(IncomeVerificationState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{
+						`¡Imagen cargada sucessamentomente! ✅ Solo confirma tus ingresos en una de las aplicaciones y comienza a recibir dinero. 💰`,
+					},
+					ButtonList: [][]string{{`🚕 Indrive`, `🚕 Yango`, `🚕 Uber`}},
+				}
+			}
 			return fsm.Message{
+
 				Text: []string{
 					`Imagen cargada sucessamentomente! ✅ Just confirm your income in one of the applications and start receiving money. 💰`,
 				},
@@ -144,6 +190,13 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		})
 	fMain.AddState(IncomeVerificationOrFinishState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text:       []string{`Agrega más confirmaciones o finaliza el proceso de registro.`},
+					ButtonList: [][]string{{`🚕 Indrive`, `🚕 Yango`, `🚕 Uber`}, {`FINISH`}},
+				}
+			}
+
 			return fsm.Message{
 				Text:       []string{`Add more confirmations or finish the registration process.`},
 				ButtonList: [][]string{{`🚕 Indrive`, `🚕 Yango`, `🚕 Uber`}, {`FINISH`}},
@@ -157,7 +210,8 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 			} else if pushedButton == "🚕 Uber" {
 				return UploadUberIncome, nil
 			} else if pushedButton == "FINISH" {
-				user.Status = "registered"
+				status := "REGISTERED"
+				user.Status = &status
 				db.UpdateUser(user)
 				return welcomeState, nil
 			}
@@ -165,6 +219,11 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		})
 	fMain.AddState(UploadIndriveIncome,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{`Por favor, sube una captura de pantalla de tus ingresos de la aplicación Indrive como en el ejemplo.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{`Please upload a screenshot of your income from the Indrive app as in the example.'`},
 			}
@@ -181,7 +240,13 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		})
 
 	fMain.AddState(UploadYangoIncome,
+
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{`Por favor, sube una captura de pantalla de tus ingresos de la aplicación Yango como en el ejemplo.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{`Please upload a screenshot of your income from the Yango app as in the example.'`},
 			}
@@ -203,11 +268,15 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(UploadUberIncome,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{`Por favor, sube una captura de pantalla de tus ingresos de la aplicación Uber como en el ejemplo.`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{`Please upload a screenshot of your income from the Uber app as in the example.'`},
 			}
 		},
-
 		nil)
 	fMain.SetPhotoCallback(UploadUberIncome,
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
@@ -234,16 +303,23 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 			return IncomeVerificationState, nil
 		})
 	fMain.AddState(WrongDriverLicense,
+
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text:       []string{`¡Desafortunadamente, la foto de la licencia de conducir no se cargó correctamente!`},
+					ButtonList: [][]string{{"Intentar de nuevo", "Eliminar cuenta"}},
+				}
+			}
 			return fsm.Message{
 				Text:       []string{`Unfortunately, the photo of the driver's license was not uploaded correctly!`},
 				ButtonList: [][]string{{"Try again", "Delete account"}},
 			}
 		},
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			if pushedButton == "Try again" {
+			if pushedButton == "Try again" || pushedButton == "Intentar de nuevo" {
 				return GetDriverLicenseState, nil
-			} else if pushedButton == "Delete account" {
+			} else if pushedButton == "Delete account" || pushedButton == "Eliminar cuenta" {
 				db.DeleteUser(user.TgID)
 				return InitState, nil
 			}
@@ -252,6 +328,14 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.AddState(WrongProfessionState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{
+						`¡Desafortunadamente, esta profesión aún no está disponible en nuestro servicio, pero estamos trabajando activamente en su lanzamiento! ¡Gracias por tu paciencia!`,
+					},
+					ButtonList: [][]string{{"Establecer profesión", "Eliminar cuenta"}},
+				}
+			}
 			return fsm.Message{
 				Text: []string{
 					`Unfortunately, this profession is not yet available on our service, but we are actively working on launching it! Thank you for your patience!`,
@@ -261,9 +345,9 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		},
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
 
-			if pushedButton == "Set profession" {
+			if pushedButton == "Set profession" || pushedButton == "Establecer profesión" {
 				return GetProfessionState, nil
-			} else if pushedButton == "Delete account" {
+			} else if pushedButton == "Delete account" || pushedButton == "Eliminar cuenta" {
 				db.DeleteUser(user.TgID)
 				return InitState, nil
 			}
@@ -271,6 +355,14 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		})
 	fMain.AddState(WrongPhoneState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			if lang == "es" {
+				return fsm.Message{
+					Text: []string{
+						`⚠️ ¡El número de teléfono es incorrecto!`,
+						``,
+						`Por favor, indica tu número de teléfono (por ejemplo, +51987654321):`},
+				}
+			}
 			return fsm.Message{
 				Text: []string{
 					`⚠️ The phone number is incorrect!`,

@@ -9,7 +9,7 @@ type Users struct {
 	Username             *string `json:"username,omitempty" db:"username"`
 	TelegramID           string  `json:"telegram_id" db:"telegram_id"`
 	Balance              int     `json:"balance" db:"balance"`
-	WithdrawalsStatus    string  `json:"withdrawals_status" db:"withdrawals_status"`
+	WithdrawalsStatus    *string `json:"withdrawals_status" db:"withdrawals_status"`
 	WithdrawalsUpdatedAt *string `json:"withdrawals_updated_at" db:"withdrawals_updated_at"`
 	Debt                 int     `json:"debt" db:"debt_days"`
 }

@@ -29,7 +29,8 @@ func (h *howDoesItWorks) howDoesItWork() {
 	h.AddState(howDoesItWorkState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
 			ButtonList := [][]string{{"Start registration"}}
-			if user.Status == "registered" {
+			status := "REGISTERED"
+			if user.Status != nil && *user.Status == status {
 				ButtonList = [][]string{{"Go to the main menu"}}
 			}
 			return fsm.Message{
@@ -55,7 +56,8 @@ func (h *howDoesItWorks) howDoesItWork() {
 			}
 		},
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			if user.Status == "registered" && pushedButton == "Go to the main menu" {
+			status := "REGISTERED"
+			if user.Status != nil && *user.Status == status && pushedButton == "Go to the main menu" {
 				return welcomeState, nil
 			} else if pushedButton == "Start registration" {
 				return RegistrationState, nil

@@ -2,6 +2,8 @@ package storage
 
 import (
 	"bot/internal/models"
+	"database/sql"
+	"errors"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
@@ -37,7 +39,7 @@ func (p *pcq) Close() {
 
 func (p *pcq) GetUserByTgId(tgId int64) (*models.User, error) {
 	user := models.User{}
-	err := p.db.Get(&user, "SELECT * FROM tuser WHERE telegram_id = $1", tgId)
+	err := p.db.Get(&user, "SELECT * FROM users WHERE telegram_id = $1", tgId)
 	if err != nil {
 		pqErr, ok := err.(*pq.Error)
 		if ok && pqErr.Code == "P0002" {
@@ -49,10 +51,12 @@ func (p *pcq) GetUserByTgId(tgId int64) (*models.User, error) {
 }
 
 func (p *pcq) CreateUser(user *models.User) (*models.User, error) {
-	_, err := p.db.NamedExec("INSERT INTO tuser (telegram_id, first_name, last_name, username, profession, full_name, phone_number) VALUES (:telegram_id, :first_name, :last_name, :username, :profession, :full_name, :phone_number)", user)
+	_, err := p.db.NamedExec(`
+		INSERT INTO users 
+					(telegram_id,   first_name,  last_name,  username,  profession,  full_name,  phone_number) 
+			VALUES  (:telegram_id, :first_name, :last_name, :username, :profession, :full_name, :phone_number)`, user)
 	if err != nil {
-		pqErr := err.(*pq.Error)
-		if pqErr.Code == "23505" {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
 			return p.GetUserByTgId(user.TgID)
 		}
 		return nil, err
@@ -61,7 +65,7 @@ func (p *pcq) CreateUser(user *models.User) (*models.User, error) {
 }
 
 func (p *pcq) UpdateUser(user *models.User) error {
-	_, err := p.db.NamedExec(`UPDATE tuser SET 
+	_, err := p.db.NamedExec(`UPDATE user SET 
 			first_name = :first_name, 
 			last_name = :last_name, 
 			username = :username, 
@@ -70,12 +74,12 @@ func (p *pcq) UpdateUser(user *models.User) error {
 			phone_number = :phone_number,
 			status = :status,
 			created_at = :created_at
-			 WHERE telegram_id = :telegram_id`, user)
+			WHERE telegram_id = :telegram_id`, user)
 	return err
 }
 
 func (p *pcq) DeleteUser(tgId int64) error {
-	_, err := p.db.Exec("DELETE FROM tuser WHERE telegram_id = $1", tgId)
+	_, err := p.db.Exec("DELETE FROM user WHERE telegram_id = $1", tgId)
 	return err
 }
 
@@ -90,6 +94,9 @@ func (p *pcq) GetUserFsmState(userTgID int64) (string, error) {
 	if err != nil {
 		pqErr, ok := err.(*pq.Error)
 		if ok && pqErr.Code == "P0002" {
+			return "", nil
+		}
+		if errors.Is(err, sql.ErrNoRows) {
 			return "", nil
 		}
 		return "", err

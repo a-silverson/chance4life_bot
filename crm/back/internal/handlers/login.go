@@ -35,7 +35,7 @@ func (h loginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	fmt.Println(uname, password)
+
 	if uname != "admin" || password != "admin" {
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return
