@@ -14,21 +14,18 @@ import (
 
 var txKey string
 
-func (s *pcq) GetWithdrawalsByUserIDLast(ctx context.Context, userID string) (*models.Withdrawal, error) {
+func (s *pcq) GetWithdrawalsByUserIDLast(ctx context.Context, userID int64) (*models.Withdrawal, error) {
 	withdrawals := models.Withdrawal{}
-	rows := s.db.QueryRowContext(ctx, "SELECT id, client_id, value, status, created_at, updated_at, updated_by FROM withdrawals WHERE client_id = $1 order by created_at desc limit 1", userID)
-	err := rows.Scan(&withdrawals.ID, &withdrawals.ClientID, &withdrawals.Amount, &withdrawals.Status, &withdrawals.CreatedAt, &withdrawals.UpdatedAt, &withdrawals.UpdatedBy)
+	err := s.db.Get(&withdrawals, "SELECT * FROM withdrawals WHERE client_id = $1 order by created_at desc limit 1", userID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
+			return nil, apperror.NotFound
 		}
-		return nil, err
 	}
-
-	return &withdrawals, nil
+	return &withdrawals, err
 }
 
-func (s *pcq) GetWithdrawalsByUserIDAndStatus(ctx context.Context, userID string, status []string) (*models.Withdrawal, error) {
+func (s *pcq) GetWithdrawalsByUserIDAndStatus(ctx context.Context, userID int64, status []string) (*models.Withdrawal, error) {
 	withdrawals := models.Withdrawal{}
 	query, args, err := sqlx.In(`SELECT id, client_id, value, status, phone_number, e_wallet, created_at, updated_at, updated_by 
 								FROM withdrawals WHERE client_id = ? and status in (?) order by created_at desc 
@@ -37,35 +34,17 @@ func (s *pcq) GetWithdrawalsByUserIDAndStatus(ctx context.Context, userID string
 		return nil, err
 	}
 	query = s.db.Rebind(query)
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	err = s.db.GetContext(ctx, &withdrawals, query, args...)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
+			return nil, apperror.NotFound
 		}
 		return nil, err
 	}
-	defer rows.Close()
-
-	for rows.Next() {
-		err = rows.Scan(
-			&withdrawals.ID,
-			&withdrawals.ClientID,
-			&withdrawals.Amount,
-			&withdrawals.Status,
-			&withdrawals.PhoneNumber,
-			&withdrawals.EWallet,
-			&withdrawals.CreatedAt,
-			&withdrawals.UpdatedAt,
-			&withdrawals.UpdatedBy)
-		if err != nil {
-			return nil, err
-		}
-	}
-
 	return &withdrawals, nil
 }
 
-func (s *pcq) CreateWithdrawals(ctx context.Context, userID string, value int, eWallet string) error {
+func (s *pcq) CreateWithdrawals(ctx context.Context, userID int64, value int, eWallet string) error {
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
@@ -91,7 +70,7 @@ func (s *pcq) CreateWithdrawals(ctx context.Context, userID string, value int, e
 	return nil
 }
 
-func (s *pcq) GetWithdrawalsStatByUserIDAndStatus(ctx context.Context, userID string, status []string) (*models.WithdrawalStatusStat, error) {
+func (s *pcq) GetWithdrawalsStatByUserIDAndStatus(ctx context.Context, userID int64, status []string) (*models.WithdrawalStatusStat, error) {
 	resp := &models.WithdrawalStatusStat{}
 	type respStr struct {
 		Status string `json:"status"`
@@ -138,9 +117,17 @@ func (s *pcq) GetWithdrawalsStatByUserIDAndStatus(ctx context.Context, userID st
 	return resp, nil
 }
 
-func (s *pcq) UpdateWithdrawalPhone(ctx context.Context, userID string, phoneNumber string) error {
+func (s *pcq) UpdateWithdrawalPhone(ctx context.Context, userID int64, phoneNumber string) error {
 	phoneNumber = strings.TrimLeft(phoneNumber, "+")
 	_, err := s.db.ExecContext(ctx, "UPDATE withdrawals SET phone_number = $1, updated_at = now() WHERE client_id = $2 and status = 'pending';", phoneNumber, userID)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *pcq) UpdateWithdrawalStatus(ctx context.Context, userID int64, status string, by int64, curStatus string) error {
+	_, err := s.db.ExecContext(ctx, "UPDATE withdrawals SET status = $1, updated_by = $3, updated_at = now() WHERE client_id = $2 and status = $4;", status, userID, by, curStatus)
 	if err != nil {
 		return err
 	}

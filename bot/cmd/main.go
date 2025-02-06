@@ -7,7 +7,6 @@ import (
 	"bot/internal/messanger"
 	"bot/internal/models"
 	"bot/internal/storage"
-	"fmt"
 	"log"
 
 	tgbotapi "bot/internal/go-telegram-bot-api/telegram-bot-api/v5"
@@ -48,57 +47,61 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
+	exchangeCh := make(chan models.User, 10)
 
-	for update := range updates {
-		if update.Message != nil { // If we got a message
-			if update.Message.Chat.ID == config.SupportGroup {
-				fmt.Println(update.Message.Chat.ID)
-				fmt.Println(update.Message.Chat.Title)
-				fmt.Println(update.Message.Chat.Title)
-				fmt.Println(update.Message.Chat.UserName)
-				fmt.Println(update.Message.Chat)
-				fmt.Println(update.Message.MessageThreadId)
-				msg := tgbotapi.NewMessage(update.Message.Chat.ID, "Hello!2323123123123")
-				msg.BaseChat.MessageThreadId = update.Message.MessageThreadId
+	m := messanger.NewMessenger(bot, supportBot, config.SupportGroup, pg, exchangeCh)
 
-				bot.Send(msg)
-
+	// for update := range updates {
+	for {
+		user := &models.User{}
+		var contact *fsm.Contact
+		fileLink := ""
+		messageText := ""
+		select {
+		case update := <-updates:
+			if update.Message == nil {
 				continue
 			}
-
-			msg := tgbotapi.NewMessage(update.Message.Chat.ID, update.Message.Text)
-			msg.ReplyToMessageID = update.Message.MessageID
-
-			user := &models.User{
+			if update.Message.Chat.ID == config.SupportGroup {
+				continue
+			}
+			user = &models.User{
 				TgID:      update.Message.From.ID,
 				FirstName: update.Message.From.FirstName,
 				LastName:  update.Message.From.LastName,
 				Username:  update.Message.From.UserName,
 			}
-			fileLink := ""
+
 			if len(update.Message.Photo) > 0 {
-				// maxPhoto := update.Message.Photo[len(update.Message.Photo)-1]
-				maxPhoto := update.Message.Photo[0]
-				fileLink, err = bot.GetFileDirectURL(maxPhoto.FileID)
-				if err != nil {
-					log.Println(err.Error())
+				maxPhoto := update.Message.Photo[len(update.Message.Photo)-1]
+				fileLink = maxPhoto.FileID
+			}
+			if update.Message.Contact != nil {
+				contact = &fsm.Contact{
+					Phone: "+" + update.Message.Contact.PhoneNumber,
 				}
 			}
-			m := messanger.NewMessenger(bot, supportBot, config.SupportGroup, update.Message.Chat.ID)
-
-			state, err := d.Process(user, m, fsm.Event{
-				Text: update.Message.Text,
-				Pic:  fileLink,
-			})
-			if err != nil {
-				log.Println(err.Error())
-				continue
-			}
-
-			m.SendMessage(update.Message.Chat.ID, messanger.Message{
-				Text:    state.Text,
-				Buttons: state.ButtonList,
-			})
+			messageText = update.Message.Text
+		case u := <-exchangeCh:
+			user = &u
 		}
+
+		state, err := d.Process(user, m, fsm.Event{
+			Text:    messageText,
+			Pic:     fileLink,
+			Contact: contact,
+		})
+		if err != nil {
+			log.Println(err.Error())
+			continue
+		}
+
+		m.SendMessage(user.TgID, messanger.Message{
+			Text:           state.Text,
+			Buttons:        state.ButtonList,
+			RequestContact: state.RequestContact,
+			Photo:          state.Photo,
+		})
+
 	}
 }

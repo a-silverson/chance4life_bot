@@ -724,3 +724,62 @@ func EscapeText(parseMode string, text string) string {
 
 	return replacer.Replace(text)
 }
+
+func (bot *BotAPI) NewForumTopic(config CreateForumTopicConfig) (ForumTopic, error) {
+	resp, err := bot.Request(config)
+	if err != nil {
+		return ForumTopic{}, err
+	}
+	fTopic := ForumTopic{}
+	err = json.Unmarshal(resp.Result, &fTopic)
+	return fTopic, err
+}
+
+func (bot *BotAPI) SendPhotoToUser(tgID int64, photoID string, threadID int64) error {
+	url := "https://api.telegram.org/bot" + bot.Token + "/sendPhoto?chat_id=" + fmt.Sprint(tgID) + "&photo=" + photoID
+	if threadID != 0 {
+		url += "&message_thread_id=" + fmt.Sprint(threadID)
+	}
+	req, err := http.NewRequest("POST", url, nil)
+	if err != nil {
+		return err
+	}
+
+	resp, err := bot.Client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	respObg := APIResponse{}
+	_, err = bot.decodeAPIResponse(resp.Body, &respObg)
+	if err != nil {
+		return err
+	}
+	if !respObg.Ok {
+		return errors.New(respObg.Description)
+	}
+	return nil
+}
+
+func (bot *BotAPI) DownLoadPictureFile(filePath string) ([]byte, error) {
+	url := "https://api.telegram.org/file/bot" + bot.Token + "/" + filePath
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := bot.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	return data, nil
+}

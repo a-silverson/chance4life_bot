@@ -40,6 +40,13 @@ func NewMessageToChannel(username string, text string) MessageConfig {
 	}
 }
 
+func NewForumTopic(chatID int64, title string) CreateForumTopicConfig {
+	return CreateForumTopicConfig{
+		ChatID: chatID,
+		Title:  title,
+	}
+}
+
 // NewForward creates a new forward.
 //
 // chatID is where to send it, fromChatID is the source chat,
@@ -70,10 +77,10 @@ func NewCopyMessage(chatID int64, fromChatID int64, messageID int) CopyMessageCo
 // FileReader, or FileBytes.
 //
 // Note that you must send animated GIFs as a document.
-func NewPhoto(chatID int64, file RequestFileData) PhotoConfig {
+func NewPhoto(chatID int64, file RequestFileData, threadID int64) PhotoConfig {
 	return PhotoConfig{
 		BaseFile: BaseFile{
-			BaseChat: BaseChat{ChatID: chatID},
+			BaseChat: BaseChat{ChatID: chatID, MessageThreadId: threadID},
 			File:     file,
 		},
 	}
@@ -568,10 +575,11 @@ func NewEditMessageText(chatID int64, messageID int, text string) EditMessageTex
 }
 
 // NewEditMessageTextAndMarkup allows you to edit the text and replymarkup of a message.
-func NewEditMessageTextAndMarkup(chatID int64, messageID int, text string, replyMarkup InlineKeyboardMarkup) EditMessageTextConfig {
+func NewEditMessageTextAndMarkup(chatID int64, messageID int, text string, threadID int64, replyMarkup InlineKeyboardMarkup) EditMessageTextConfig {
 	return EditMessageTextConfig{
 		BaseEdit: BaseEdit{
 			ChatID:      chatID,
+			ThreadID:    threadID,
 			MessageID:   messageID,
 			ReplyMarkup: &replyMarkup,
 		},

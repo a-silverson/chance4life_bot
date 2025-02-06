@@ -248,6 +248,26 @@ func (LogOutConfig) params() (Params, error) {
 	return nil, nil
 }
 
+type CreateForumTopicConfig struct {
+	ChatID int64
+	Title  string
+}
+
+func (config CreateForumTopicConfig) method() string {
+	queryParams := url.Values{}
+	queryParams.Add("chat_id", fmt.Sprintf("%d", config.ChatID))
+	queryParams.Add("name", config.Title)
+	return "createForumTopic?" + queryParams.Encode()
+}
+
+func (config CreateForumTopicConfig) params() (Params, error) {
+	// params := make(Params)
+	// params.AddNonZero64("chat_id", config.ChatID)
+	// params.AddNonEmpty("title", config.Title)
+	return nil, nil
+
+}
+
 // CloseConfig is a request to close the bot instance on a local server.
 //
 // Note that you may not close an instance for the first 10 minutes after the
@@ -301,6 +321,7 @@ func (file BaseFile) params() (Params, error) {
 type BaseEdit struct {
 	ChatID          int64
 	ChannelUsername string
+	ThreadID        int64
 	MessageID       int
 	InlineMessageID string
 	ReplyMarkup     *InlineKeyboardMarkup
@@ -314,6 +335,7 @@ func (edit BaseEdit) params() (Params, error) {
 	} else {
 		params.AddFirstValid("chat_id", edit.ChatID, edit.ChannelUsername)
 		params.AddNonZero("message_id", edit.MessageID)
+		params.AddFirstValid("message_thread_id", edit.ThreadID)
 	}
 
 	err := params.AddInterface("reply_markup", edit.ReplyMarkup)

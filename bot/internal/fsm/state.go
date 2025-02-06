@@ -7,14 +7,17 @@ type ProcessResult struct {
 	NextState string
 }
 type StateStruct struct {
-	GetMessage   func(user *models.User, msgr Messenger) Message
-	CallbackText func(user *models.User, msgr Messenger, pushedButton string) (string, error)
-	CallbackPic  func(user *models.User, msgr Messenger, pushedButton string) (string, error)
+	GetMessage      func(user *models.User, msgr Messenger) Message
+	CallbackText    func(user *models.User, msgr Messenger, pushedButton string) (string, error)
+	CallbackPic     func(user *models.User, msgr Messenger, pushedButton string) (string, error)
+	CallbackContact func(user *models.User, msgr Messenger, contact Contact) (string, error)
 }
 
 type Message struct {
-	Text       []string
-	ButtonList [][]string
+	Text           []string
+	ButtonList     [][]string
+	RequestContact bool
+	Photo          []byte
 }
 
 func (m *Message) GetText() []string {

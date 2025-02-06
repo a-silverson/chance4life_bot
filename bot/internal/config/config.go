@@ -14,7 +14,7 @@ type Config struct {
 func NewConfig() *Config {
 	return &Config{
 		TelegramToken: "567293979:AAFLb0nNx9dZti48qAJ-Oqxi08RqXL-sGZA",
-		SupportBot:    "8134402219:AAGCvpKh-k_26Qsdnej-93XIh2bFkf2YDGo",
+		SupportBot:    "8134402219:AAEutpTjE6Lf1a72pb4JAeS8AdXwKpAUkvw",
 		SupportGroup:  -1002404473460,
 		// SupportGroup: -1002367322884,
 		PG_DB:       "legacy",

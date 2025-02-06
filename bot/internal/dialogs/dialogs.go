@@ -20,8 +20,10 @@ func NewDialogs(db Db) (*dialogs, error) {
 	main.SetInitState(InitState)
 	op := NewOperationsDialog(db)
 	info := NewHowDoesItWorks(db)
+	support := NewSupportDialog(db)
 	main.Merge(op.Get())
 	main.Merge(info.Get())
+	main.Merge(support.Get())
 
 	return &dialogs{
 		current: main,

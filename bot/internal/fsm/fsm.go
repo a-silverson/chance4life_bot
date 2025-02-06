@@ -5,9 +5,13 @@ import (
 	"fmt"
 )
 
+type Contact struct {
+	Phone string
+}
 type Event struct {
-	Text string
-	Pic  string
+	Text    string
+	Pic     string
+	Contact *Contact
 }
 type fsm struct {
 	initialStateKey string
@@ -58,6 +62,16 @@ func (f *fsm) SetPhotoCallback(stateKey string, callbackPic func(user *models.Us
 	return nil
 }
 
+func (f *fsm) SetContactCallback(stateKey string, callback func(user *models.User, msgr Messenger, contact Contact) (string, error)) error {
+	state, ok := f.dialog[stateKey]
+	if !ok {
+		return fmt.Errorf("SetContactCallback; state %s not found", stateKey)
+	}
+	state.CallbackContact = callback
+	f.dialog[stateKey] = state
+	return nil
+}
+
 func (f *fsm) Process(user *models.User, msgr Messenger, stateKey string, event Event) (*ProcessResult, error) {
 
 	if stateKey == "" {
@@ -84,6 +98,11 @@ func (f *fsm) Process(user *models.User, msgr Messenger, stateKey string, event 
 		}
 	} else if event.Pic != "" && stateStruct.CallbackPic != nil {
 		nextStateKey, err = stateStruct.CallbackPic(user, msgr, event.Pic)
+		if err != nil {
+			return nil, fmt.Errorf("callback for state %s failed", stateKey)
+		}
+	} else if event.Contact != nil && stateStruct.CallbackContact != nil {
+		nextStateKey, err = stateStruct.CallbackContact(user, msgr, *event.Contact)
 		if err != nil {
 			return nil, fmt.Errorf("callback for state %s failed", stateKey)
 		}

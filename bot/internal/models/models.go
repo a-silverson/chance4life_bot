@@ -4,7 +4,7 @@ import "time"
 
 //go:generate mockgen -destination=mock_db.go -package=models -source=models.go Db
 type User struct {
-	ID          string  `db:"id" json:"id"`
+	ID          int64   `db:"id" json:"id"`
 	TgID        int64   `db:"telegram_id" json:"telegram_id"`
 	FirstName   string  `db:"first_name" json:"first_name"`
 	LastName    string  `db:"last_name" json:"last_name"`
@@ -18,15 +18,17 @@ type User struct {
 }
 
 type Withdrawal struct {
-	ID          string    `db:"id" json:"id"`
-	ClientID    string    `db:"client_id" json:"client_id"`
-	Amount      int       `db:"amount" json:"amount"`
-	Status      string    `db:"status" json:"status"`
-	PhoneNumber string    `db:"phone_number" json:"phone_number"`
-	EWallet     string    `db:"e_wallet" json:"e_wallet"`
-	UpdatedAt   time.Time `db:"updated_at" json:"updated_at"`
-	CreatedAt   time.Time `db:"created_at" json:"created_at"`
-	UpdatedBy   *string   `db:"updated_by" json:"updated_by"`
+	ID           string    `db:"id" json:"id"`
+	ClientID     string    `db:"client_id" json:"client_id"`
+	Value        int       `db:"value" json:"value"`
+	Status       string    `db:"status" json:"status"`
+	PhoneNumber  string    `db:"phone_number" json:"phone_number"`
+	EWallet      string    `db:"e_wallet" json:"e_wallet"`
+	UpdatedAt    time.Time `db:"updated_at" json:"updated_at"`
+	CreatedAt    time.Time `db:"created_at" json:"created_at"`
+	UpdatedBy    *string   `db:"updated_by" json:"updated_by"`
+	DecisionDate *string   `db:"decision_date" json:"decision_date"`
+	ClosedDate   *string   `db:"closed_date" json:"closed_date"`
 }
 
 type WithdrawalStatusStat struct {

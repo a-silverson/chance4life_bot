@@ -25,7 +25,7 @@ type authStruct struct {
 	Hash      string `json:"hash"`
 }
 
-const BOT_TOKEN = "8134402219:AAGCvpKh-k_26Qsdnej-93XIh2bFkf2YDGo"
+const BOT_TOKEN = "8134402219:AAEutpTjE6Lf1a72pb4JAeS8AdXwKpAUkvw"
 
 func (a authStruct) checkTelegramAuthorization(authData map[string][]string) (map[string][]string, error) {
 	// Extract and remove the hash from the authData

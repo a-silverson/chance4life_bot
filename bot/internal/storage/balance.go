@@ -4,7 +4,7 @@ import (
 	"context"
 )
 
-func (s *pcq) GetSetBalance(ctx context.Context, userID string, defaultBalance int) (int, error) {
+func (s *pcq) GetSetBalance(ctx context.Context, userID int64, initBalance, permanentBalance int) (int, error) {
 	var balance int
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -22,7 +22,7 @@ func (s *pcq) GetSetBalance(ctx context.Context, userID string, defaultBalance i
 	rows, err := tx.QueryContext(ctx,
 		`Insert into balances (
 			user_id, balance_value, created_at, updated_at) values ($1, $2, now(), now()) 
-			ON CONFLICT (user_id) DO NOTHING;`, userID, defaultBalance)
+			ON CONFLICT (user_id) DO UPDATE SET balance_value = $3;`, userID, initBalance, permanentBalance)
 	if err != nil {
 		return 0, err
 	}

@@ -14,7 +14,7 @@ GET https://api.telegram.org/file/bot567293979:AAFLb0nNx9dZti48qAJ-Oqxi08RqXL-sG
 
 ###
 
-POST https://api.telegram.org/{{TOKEM}}/createForumTopic?chat_id="@Trybo_support_staging"&name=Test1231231
+POST https://api.telegram.org/{{TOKEM}}/createForumTopic?chat_id=-1002404473460&name=Test1231231&icon_color=0x6FB9F0
 
 ###
 
@@ -22,3 +22,25 @@ POST https://api.telegram.org/{{TOKEM}}/getChatMemberCount?chat_id=-100240447346
 
 ###
 GET https://crm-traybo.com/users
+
+###
+POST  https://api.telegram.org/{{TOKEM}}/editMessage?id=-1002404473460
+
+###
+POST  https://api.telegram.org/{{TOKEM}}/sendPhoto?chat_id=-1002404473460&photo=AgACAgIAAxkBAALNZ2efnapr3Xk4C9UqboVc-bgCrOkKAAK-6jEbbOX4SEegMjZK4yHzAQADAgADeAADNgQ&message_thread_id=577
+
+###
+
+POST  https://api.telegram.org/{{TOKEM}}/sendPhoto
+
+{
+    "chat_id": ["-1002404473460"],
+    "photo": ["AgACAgIAAxkBAALNZ2efnapr3Xk4C9UqboVc-bgCrOkKAAK-6jEbbOX4SEegMjZK4yHzAQADAgADeAADNgQ"],
+    "message_thread_id": [577]
+}
+
+###
+POST https://api.telegram.org/{{TOKEM}}/getFile?file_id=AgACAgIAAxkBAALNZ2efnapr3Xk4C9UqboVc-bgCrOkKAAK-6jEbbOX4SEegMjZK4yHzAQADAgADeAADNgQ
+
+###
+GET https://api.telegram.org/file/{{TOKEM}}/photos/file_62.jpg

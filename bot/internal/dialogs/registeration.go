@@ -1,11 +1,13 @@
 package dialogs
 
 import (
+	"bot/internal/apperror"
 	"bot/internal/fsm"
+	"bot/internal/messanger"
 	"bot/internal/models"
-	"io"
+	_ "embed"
+	"errors"
 	"log"
-	"net/http"
 	"strings"
 )
 
@@ -27,6 +29,9 @@ const (
 	WrongDriverLicense   = "registration.wrong driver license"
 )
 
+//go:embed assets/paddington.png
+var driverLicense []byte
+
 func initRegistrationDialog(db Db) (FsmInterface, error) {
 	fMain := fsm.NewFSM()
 	fMain.AddState(InitState, initMessage(), initCallback)
@@ -47,7 +52,11 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 				return TheNameIsToShortState, nil
 			}
 			user.FullName = pushedButton
-			db.UpdateUser(user)
+			err := db.UpdateUser(user)
+			if err != nil {
+				log.Printf("update user error: %v", err.Error())
+				return RegistrationState, err
+			}
 			return GetPhoneState, nil
 		})
 
@@ -101,49 +110,67 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 			if lang == "es" {
 				return fsm.Message{
 					Text: []string{
-						`Por favor, indica tu número de teléfono (por ejemplo, +51987654321):`,
+						`Comparte tu número de teléfono (por ejemplo, +51987654321):`,
 						``,
 						`⚠️ Asegúrate de que el número de teléfono esté en el formato: +51 y nueve dígitos consecutivos, como en el ejemplo.`,
 						``,
 						`💳 Ten en cuenta que el número de teléfono debe estar vinculado a una cuenta bancaria, ya que transferiremos el dinero allí.`},
+					RequestContact: true,
 				}
 			}
 			return fsm.Message{
 				Text: []string{
-					`Please enter your phone number (e.g. +51987654321):`,
+					`Please share your phone number (e.g. +51987654321):`,
 					``,
 					`⚠️ Make sure the phone number is in the format: +51 and nine consecutive digits, as in the example.`,
 					``,
 					`💳 Please note that the phone number must be linked to a bank account, as we will transfer the money there.`},
 			}
-		},
-		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			if !verifyPhoneNumber(pushedButton) {
-				return WrongPhoneState, nil
-			}
-			user.PhoneNumber = pushedButton
-			db.UpdateUser(user)
-			return GetProfessionState, nil
-		})
+		}, nil)
+	fMain.SetContactCallback(GetPhoneState, func(user *models.User, msgr fsm.Messenger, contact fsm.Contact) (string, error) {
+		if findAndVerifyPhoneNumber(contact.Phone) != nil {
+			msgr.SendMessageToUser(user.TgID, []string{`⚠️ The phone number is incorrect!`}, nil, messanger.WithContactRequest())
+
+			return GetPhoneState, nil
+		}
+		user.PhoneNumber = contact.Phone
+		err := db.UpdateUser(user)
+		if err != nil {
+			log.Printf("update user error: %v", err.Error())
+			return GetPhoneState, err
+		}
+		return GetProfessionState, nil
+	})
 
 	fMain.AddState(GetDriverLicenseState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+
 			if lang == "es" {
 				return fsm.Message{
 					Text: []string{
-						`¡Ahora necesitamos confirmar que eres un conductor! 🚗 Por favor, sube una foto de tu licencia de conducir como en el ejemplo.`},
+						`¡Ahora necesitamos confirmar que eres conductor! 🚗 Sube una foto de tu licencia de conducir, como en el ejemplo.`,
+						``,
+						`(La fotografía y todas las inscripciones deben ser claramente visibles)`},
+					Photo: driverLicense,
 				}
 			}
 			return fsm.Message{
 				Text: []string{
 					`Now we need to confirm that you are a driver. 🚗 Please upload a photo of your driver's license as in the example.'`,
-				},
+					``,
+					`(The photograph and all inscriptions must be clearly visible)`},
+				Photo: driverLicense,
 			}
 		},
 		nil)
 
 	fMain.SetPhotoCallback(GetDriverLicenseState, func(user *models.User, msgr fsm.Messenger, fileLink string) (string, error) {
-		binary, err := DownLoadPicture(fileLink)
+		filePath, err := msgr.GetPictureLink(fileLink)
+		if err != nil {
+			log.Println(err)
+			return withdrawalSendReturnScreenShot, nil
+		}
+		binary, err := msgr.DownLoadPictureUserFile(filePath)
 		if err != nil {
 			return WrongDriverLicense, err
 		}
@@ -154,7 +181,23 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		if verifyDriverLicense(fileLink) {
 			status := "REGISTERED"
 			user.Status = &status
-			db.UpdateUser(user)
+			err := db.UpdateUser(user)
+			if err != nil {
+				log.Printf("update user error: %v", err.Error())
+			}
+			_, err = db.GetSupportTopicIDByUserID(user.ID)
+			if errors.Is(err, apperror.NotFound) {
+				topicID, err := msgr.CreateForumTopic(user.FullName, user.TgID)
+				if err != nil {
+					return InitState, err
+				}
+				err = db.SetSupportTopicIDByUserID(user.ID, int64(topicID))
+				if err != nil {
+					return InitState, err
+				}
+				return IncomeVerificationState, err
+			}
+
 			return IncomeVerificationState, nil
 		}
 		return GetDriverLicenseState, nil
@@ -231,7 +274,7 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		nil)
 	fMain.SetPhotoCallback(UploadIndriveIncome,
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			binary, err := DownLoadPicture(pushedButton)
+			binary, err := msgr.DownLoadPictureUserFile(pushedButton)
 			if err != nil {
 				return "upload indrive income error", err
 			}
@@ -255,7 +298,7 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 
 	fMain.SetPhotoCallback(UploadYangoIncome,
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			binary, err := DownLoadPicture(pushedButton)
+			binary, err := msgr.DownLoadPictureUserFile(pushedButton)
 			if err != nil {
 				return "upload yango income error", err
 			}
@@ -280,7 +323,7 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		nil)
 	fMain.SetPhotoCallback(UploadUberIncome,
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			binary, err := DownLoadPicture(pushedButton)
+			binary, err := msgr.DownLoadPictureUserFile(pushedButton)
 			if err != nil {
 				return "upload uber income error", err
 			}
@@ -292,7 +335,7 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 		})
 	fMain.SetPhotoCallback("upload uber income error",
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			binary, err := DownLoadPicture(pushedButton)
+			binary, err := msgr.DownLoadPictureUserFile(pushedButton)
 			if err != nil {
 				return "upload uber income error", err
 			}
@@ -361,6 +404,7 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 						`⚠️ ¡El número de teléfono es incorrecto!`,
 						``,
 						`Por favor, indica tu número de teléfono (por ejemplo, +51987654321):`},
+					RequestContact: true,
 				}
 			}
 			return fsm.Message{
@@ -371,7 +415,7 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 			}
 		},
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
-			if !verifyPhoneNumber(pushedButton) {
+			if findAndVerifyPhoneNumber(pushedButton) != nil {
 				return WrongPhoneState, nil
 			}
 			user.PhoneNumber = pushedButton
@@ -383,30 +427,6 @@ func initRegistrationDialog(db Db) (FsmInterface, error) {
 	return fMain, nil
 }
 
-func verifyPhoneNumber(phoneNumber string) bool {
-	phoneNumber = strings.ReplaceAll(phoneNumber, " ", "")
-	if strings.HasPrefix(phoneNumber, "+51") && len(phoneNumber) == 12 {
-		return true
-	}
-	return false
-}
-
 func verifyDriverLicense(fileLink string) bool {
 	return len(fileLink) > 0
-}
-
-func DownLoadPicture(fileLink string) ([]byte, error) {
-	req, err := http.NewRequest("GET", fileLink, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	return io.ReadAll(resp.Body)
 }
