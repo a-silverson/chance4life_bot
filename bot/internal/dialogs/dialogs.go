@@ -4,6 +4,7 @@ import (
 	"bot/internal/fsm"
 	"bot/internal/models"
 	"log"
+	"strings"
 )
 
 type dialogs struct {
@@ -37,12 +38,18 @@ func (d *dialogs) Process(user *models.User, msgr fsm.Messenger, event fsm.Event
 		return nil, err
 	}
 
-	current, err := d.db.GetUserFsmState(user.TgID)
+	currentState, err := d.db.GetUserFsmState(user.TgID)
 	if err != nil {
 		log.Println(err.Error())
 	}
 
-	result, err := d.current.Process(user, msgr, current, event)
+	if strings.HasPrefix(event.Text, "/") {
+		newState, _ := d.Commands(*user, msgr, event.Text)
+		if newState != "" {
+			currentState = newState
+		}
+	}
+	result, err := d.current.Process(user, msgr, currentState, event)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,7 @@ type FsmInterface interface {
 	Get() map[string]fsm.StateStruct
 	Merge(map[string]fsm.StateStruct)
 	SetPhotoCallback(stateKey string, callbackPic func(user *models.User, msgr fsm.Messenger, fileLink string) (string, error)) error
+	SetDocCallback(stateKey string, callbackPic func(user *models.User, msgr fsm.Messenger, fileLink string) (string, error)) error
 }
 
 //go:generate mockgen -destination=mock_db.go -package=dialogs -source=models.go Db

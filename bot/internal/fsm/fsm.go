@@ -10,7 +10,8 @@ type Contact struct {
 }
 type Event struct {
 	Text    string
-	Pic     string
+	PhotoID string
+	DocID   string
 	Contact *Contact
 }
 type fsm struct {
@@ -52,7 +53,7 @@ func (f *fsm) SetTextCallback(stateKey string, callbackText func(user *models.Us
 	return nil
 }
 
-func (f *fsm) SetPhotoCallback(stateKey string, callbackPic func(user *models.User, msgr Messenger, fileLink string) (string, error)) error {
+func (f *fsm) SetPhotoCallback(stateKey string, callbackPic func(user *models.User, msgr Messenger, fileID string) (string, error)) error {
 	state, ok := f.dialog[stateKey]
 	if !ok {
 		return fmt.Errorf("SetPhotoCallback; state %s not found", stateKey)
@@ -68,6 +69,16 @@ func (f *fsm) SetContactCallback(stateKey string, callback func(user *models.Use
 		return fmt.Errorf("SetContactCallback; state %s not found", stateKey)
 	}
 	state.CallbackContact = callback
+	f.dialog[stateKey] = state
+	return nil
+}
+
+func (f *fsm) SetDocCallback(stateKey string, callback func(user *models.User, msgr Messenger, docID string) (string, error)) error {
+	state, ok := f.dialog[stateKey]
+	if !ok {
+		return fmt.Errorf("SetDocCallback; state %s not found", stateKey)
+	}
+	state.CallbackDoc = callback
 	f.dialog[stateKey] = state
 	return nil
 }
@@ -96,13 +107,18 @@ func (f *fsm) Process(user *models.User, msgr Messenger, stateKey string, event 
 		if nextStateKey == "" {
 			nextStateKey = stateKey
 		}
-	} else if event.Pic != "" && stateStruct.CallbackPic != nil {
-		nextStateKey, err = stateStruct.CallbackPic(user, msgr, event.Pic)
+	} else if event.PhotoID != "" && stateStruct.CallbackPic != nil {
+		nextStateKey, err = stateStruct.CallbackPic(user, msgr, event.PhotoID)
 		if err != nil {
 			return nil, fmt.Errorf("callback for state %s failed", stateKey)
 		}
 	} else if event.Contact != nil && stateStruct.CallbackContact != nil {
 		nextStateKey, err = stateStruct.CallbackContact(user, msgr, *event.Contact)
+		if err != nil {
+			return nil, fmt.Errorf("callback for state %s failed", stateKey)
+		}
+	} else if event.DocID != "" && stateStruct.CallbackDoc != nil {
+		nextStateKey, err = stateStruct.CallbackDoc(user, msgr, event.DocID)
 		if err != nil {
 			return nil, fmt.Errorf("callback for state %s failed", stateKey)
 		}

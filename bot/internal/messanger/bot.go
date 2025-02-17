@@ -30,6 +30,7 @@ type Message struct {
 	Buttons        [][]string
 	RequestContact bool
 	Photo          []byte
+	Doc            string
 }
 
 func NewMessenger(bot *tgbotapi.BotAPI, supportBot *tgbotapi.BotAPI, supportChat int64, db Storage, mainBot chan models.User) *messenger {
@@ -68,14 +69,16 @@ func (m *messenger) SendMessage(chatID int64, msg Message) {
 	if msg.RequestContact {
 		msgBot.ReplyMarkup = tgbotapi.NewOneTimeReplyKeyboard([]tgbotapi.KeyboardButton{tgbotapi.NewKeyboardButtonContact("Compartir contacto")})
 	}
+	// if len(msg.Text) > 0 {
 	_, err := m.Bot.Send(msgBot)
 	if err != nil {
 		log.Println(err)
 	}
+	// }
 	if len(msg.Photo) > 0 {
 		fileID := tgbotapi.FileReader{Name: "Name", Reader: bytes.NewBuffer(msg.Photo)}
 		msg := tgbotapi.NewPhoto(chatID, fileID, 0)
-		_, err = m.Bot.Send(msg)
+		_, err := m.Bot.Send(msg)
 		if err != nil {
 			log.Println(err)
 		}
@@ -87,22 +90,11 @@ func prepareText(l []string) string {
 	for _, s := range l {
 		s1 := strings.Split(s, `\n`)
 		for _, s := range s1 {
-			res = append(res, escapeEverything(s))
+			res = append(res, tgbotapi.EscapeText(tgbotapi.ModeMarkdownV2, s))
 		}
 		res = append(res, "\n")
 	}
 	return strings.Join(res, ` `)
-}
-func escapeEverything(text string) string {
-	text = strings.ReplaceAll(text, "{", "\\{")
-	text = strings.ReplaceAll(text, "}", "\\}")
-	text = strings.ReplaceAll(text, ".", "\\.")
-	text = strings.ReplaceAll(text, "(", "\\(")
-	text = strings.ReplaceAll(text, ")", "\\)")
-	text = strings.ReplaceAll(text, "!", "\\!")
-	text = strings.Replace(text, "+", "\\+", 1)
-
-	return text
 }
 
 func (m *messenger) SendMessageToUser(userTgID int64, text []string, buttonsList [][]string, fun ...WithFunc) error {
@@ -110,11 +102,16 @@ func (m *messenger) SendMessageToUser(userTgID int64, text []string, buttonsList
 	for _, f := range fun {
 		f(&opt)
 	}
+	picBytes, err := m.Bot.DownLoadPictureFile(opt.FilePath)
+	if err != nil {
+		log.Println(err)
+	}
 
 	msg := Message{
 		Text:           text,
 		Buttons:        buttonsList,
 		RequestContact: opt.ContactRequest,
+		Photo:          picBytes,
 	}
 	m.SendMessage(userTgID, msg)
 	return nil
@@ -126,7 +123,7 @@ type operations struct {
 	ContactRequest bool
 }
 
-func WithPhoto(filePath string) WithFunc {
+func WithFilePath(filePath string) WithFunc {
 	return func(opt *operations) {
 		opt.FilePath = filePath
 	}
@@ -158,8 +155,10 @@ func (m *messenger) SendMessageToSupport(userID int64, text []string, buttonsLis
 		log.Println(err.Error())
 		return err
 	}
-
-	botText := prepareText(text)
+	botText := ""
+	for _, t := range text {
+		botText += tgbotapi.EscapeText(tgbotapi.ModeMarkdownV2, t) + "\n"
+	}
 	msgBot := tgbotapi.NewMessage(m.supportChatID, botText)
 	msgBot.MessageThreadId = threadID
 	msgBot.ParseMode = tgbotapi.ModeMarkdownV2
@@ -173,9 +172,11 @@ func (m *messenger) SendMessageToSupport(userID int64, text []string, buttonsLis
 
 	msgBot.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(btns)
 
-	_, err = m.supportBot.Send(msgBot)
-	if err != nil {
-		panic(err)
+	if msgBot.Text != "" {
+		_, err = m.supportBot.Send(msgBot)
+		if err != nil {
+			panic(err)
+		}
 	}
 	if opt.FilePath != "" {
 		data, err := m.Bot.DownLoadPictureFile(opt.FilePath)
@@ -344,7 +345,30 @@ func (m *messenger) DialogWithUser(Update tgbotapi.Update) {
 		return
 	}
 	if Update.Message != nil {
-		m.db.GetSupportTopicIDByUserID(Update.Message.Chat.ID)
-		m.SendMessageToUser(Update.Message.Chat.ID, []string{Update.Message.Text}, nil)
+
+		user, err := m.db.GetUserBySupportTopicID(Update.Message.MessageThreadId)
+		if err != nil {
+			log.Println(err.Error())
+			return
+		}
+		link := ""
+		if Update.Message.Photo != nil {
+			fileID := Update.Message.Photo[len(Update.Message.Photo)-1].FileID
+			link, err = m.GetPictureLink(fileID)
+			if err != nil {
+				log.Println(err.Error())
+				return
+			}
+		}
+		if Update.Message.Document != nil {
+			fileID := Update.Message.Document.FileID
+			link, err = m.GetPictureLink(fileID)
+			if err != nil {
+				log.Println(err.Error())
+				return
+			}
+		}
+
+		m.SendMessageToUser(user.TgID, []string{Update.Message.Text}, [][]string{{"🔙 Volver"}}, WithFilePath(link))
 	}
 }

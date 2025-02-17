@@ -30,6 +30,7 @@ const (
 	withdrawalWaitForConfirmation  = "operations.WaitForConfirmation"
 	withdrawalReturn               = "operations.WithdrawalReturn"
 	withdrawalSendReturnScreenShot = "operations.SendReturnScreenShot"
+	withdrawalReturnConfirmation   = "operations.WaitReturnConfirmation"
 	withdrawalReturnRefundApproved = "operations.WithdrawalReturnApproved"
 	withdrawalReturnRefundDeclined = "operations.WithdrawalReturnDeclined"
 )
@@ -109,7 +110,7 @@ func (od *operationsDialog) operations() {
 			withdrawalsStat, err := od.db.GetWithdrawalsStatByUserIDAndStatus(context.Background(), user.ID, []string{"refund", "done"})
 			if err != nil {
 				return fsm.Message{
-					Text: []string{"Error getting withdrawals", err.Error()},
+					Text: []string{"s", err.Error()},
 				}
 			}
 			withdrawalFee := 15
@@ -132,26 +133,16 @@ func (od *operationsDialog) operations() {
 			str1 := str.String()
 
 			Buttons := [][]string{}
-			if balance > 0 && withdrawalsStat.Done == 0 && withdrawalsStat.Pending == 0 {
-				Buttons = append(Buttons, []string{fmt.Sprintf("💸 Retirar fondos %d PEN", balance)})
-			}
-			if withdrawalsStat.Done > 0 {
-				Buttons = append(Buttons, []string{"💸 Return funds"})
-			}
-
 			choseTheOption := `Please choose an option:`
-			Buttons = [][]string{{"📝 How the service works", "ℹ️ Get current information"},
-				{"✉️ Contact support"}}
 
 			if lang == "es" {
 				choseTheOption = `Por favor, elige una opción:`
-				Buttons = [][]string{{"📝 ¿Cómo funciona el servicio?", "ℹ️ Obtener información actual"},
-					{"✉️ Contactar soporte"}}
+				Buttons = append(Buttons, []string{"📝 ¿Cómo funciona el servicio?", "ℹ️ Obtener información actual"})
+				Buttons = append(Buttons, []string{"✉️ Contactar soporte"})
 
-				if balance > 0 && withdrawalsStat.Done == 0 && withdrawalsStat.Pending == 0 {
+				if withdrawalsStat.Done == 0 && withdrawalsStat.Pending == 0 {
 					Buttons = append(Buttons, []string{fmt.Sprintf("💸 Retirar fondos %d PEN", balance)})
-				}
-				if withdrawalsStat.Done > 0 {
+				} else if withdrawalsStat.Done > 0 {
 					Buttons = append(Buttons, []string{"💸 Devolver fondos"})
 				}
 			}
@@ -167,12 +158,19 @@ func (od *operationsDialog) operations() {
 			} else if strings.Contains(pushedButton, "Get current information") || strings.Contains(pushedButton, "ℹ️ Obtener información actual") {
 				return welcomeState, nil
 			} else if strings.Contains(pushedButton, "✉️ Contact support") || strings.Contains(pushedButton, "✉️ Contactar soporte") {
+				msgr.SendMessageToUser(user.TgID, []string{"Escribe tu mensaje"}, [][]string{{"🔙 Volver"}})
 				return supportChatState, nil
 			}
-			if strings.Contains(pushedButton, "Return funds") || strings.Contains(pushedButton, "Retirar fondos") {
+			if strings.Contains(pushedButton, "Retirar fondos") {
 				withdrawalsStat, _ := od.db.GetWithdrawalsStatByUserIDAndStatus(context.Background(), user.ID, []string{"refund, done"})
 				if withdrawalsStat.Done == 0 && withdrawalsStat.Pending == 0 {
 					return withdrawalRequest, nil
+				}
+			}
+			if strings.Contains(pushedButton, "Devolver fondos") {
+				withdrawalsStat, _ := od.db.GetWithdrawalsStatByUserIDAndStatus(context.Background(), user.ID, []string{"done"})
+				if withdrawalsStat.Done > 0 {
+					return withdrawalReturn, nil
 				}
 			}
 			return welcomeState, nil
@@ -308,10 +306,6 @@ func (od *operationsDialog) operations() {
 				return welcomeState, nil
 			}
 			if strings.Contains(pushedButton, "SEND REQUEST") || strings.Contains(pushedButton, "ENVIAR SOLICITUD") {
-				threadID, err := od.db.GetSupportTopicIDByUserID(user.ID)
-				if err != nil {
-					return withdrawalConfirmation, err
-				}
 				w, err := od.db.GetWithdrawalsByUserIDLast(context.Background(), user.ID)
 				if err != nil {
 					return withdrawalChoosePhoneNumber, err
@@ -320,11 +314,11 @@ func (od *operationsDialog) operations() {
 				if lang == "es" {
 					text := []string{}
 					text = append(text, `💸 Nuevo retiro solicitado`)
-					text = append(text, fmt.Sprintf(`👤 Usuario: %s (@%s \| ID: %d)`, user.FullName, user.Username, user.TgID))
+					text = append(text, fmt.Sprintf(`👤 Usuario: %s (@%s | ID: %d)`, user.FullName, user.Username, user.TgID))
 					text = append(text, fmt.Sprintf(`💰 Cantidad: %d PEN`, w.Value))
 					text = append(text, `📝 Detalles de pago:`)
-					text = append(text, w.PhoneNumber+` \| `+w.EWallet)
-					msgr.SendMessageToSupport(threadID, text, []messanger.ButtonWithCallback{
+					text = append(text, w.PhoneNumber+` | `+w.EWallet)
+					msgr.SendMessageToSupport(user.ID, text, []messanger.ButtonWithCallback{
 						{Text: "✅ Aprobar", CallbackData: callbacker.BuildCallbacker(callbacker.Withdrawal, callbacker.OK)},
 						{Text: "❌ Rechazar", CallbackData: callbacker.BuildCallbacker(callbacker.Withdrawal, callbacker.Decline)},
 					})
@@ -332,13 +326,24 @@ func (od *operationsDialog) operations() {
 					msgr.SendMessageToUser(user.TgID, []string{"Su solicitud de retiro ha sido enviada"}, nil)
 
 				}
-
 				return withdrawalWaitForConfirmation, nil
 			}
 
 			return withdrawalConfirmed, nil
 		})
 
+	od.AddState(withdrawalWaitForConfirmation,
+		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+			return fsm.Message{
+				Text:       []string{"Su solicitud de retiro está siendo procesada"},
+				ButtonList: [][]string{},
+			}
+
+		},
+		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
+			msgr.SendMessageToSupport(user.ID, []string{pushedButton}, nil)
+			return withdrawalWaitForConfirmation, nil
+		})
 	od.AddState(withdrawalConfirmed,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
 			w, err := od.db.GetWithdrawalsByUserIDAndStatus(context.Background(), user.ID, []string{"pending"})
@@ -357,7 +362,7 @@ func (od *operationsDialog) operations() {
 					fmt.Sprintf("*Número de teléfono para salida*: %s", w.PhoneNumber),
 					fmt.Sprintf("*Sistema de pago*: %s:", w.EWallet),
 					fmt.Sprintf("*Cantidad PEN*: %d", w.Value),
-					fmt.Sprintf("*Creado en*: %s", w.CreatedAt.Format(`2006\-01\-02 15:04:05`)),
+					fmt.Sprintf("*Creado en*: %s", w.CreatedAt.Format(`2006-01-02 15:04:05`)),
 				}
 				buttonList = append(buttonList, []string{"Cancelar"})
 			} else {
@@ -366,7 +371,7 @@ func (od *operationsDialog) operations() {
 					fmt.Sprintf("*Phone number for withdrawal*: %s", w.PhoneNumber),
 					fmt.Sprintf("*Payment system*: %s:", w.EWallet),
 					fmt.Sprintf("*Amount PEN*: %d ", w.Value),
-					fmt.Sprintf("*Created at*: %s", w.CreatedAt.Format(`2006\-01\-02 15:04:05`)),
+					fmt.Sprintf("*Created at*: %s", w.CreatedAt.Format(`2006-01-02 15:04:05`)),
 				}
 				buttonList = append(buttonList, []string{"Cancel"})
 			}
@@ -399,7 +404,7 @@ func (od *operationsDialog) operations() {
 				fmt.Sprintf("*Número de teléfono para salida*: %s", w.PhoneNumber),
 				fmt.Sprintf("*Sistema de pago*: %s:", w.EWallet),
 				fmt.Sprintf("*Cantidad PEN*: %d", w.Value),
-				fmt.Sprintf("*Creado en*: %s", w.CreatedAt.Format(`2006\-01\-02 15:04:05`)),
+				fmt.Sprintf("*Creado en*: %s", w.CreatedAt.Format(`2006-01-02 15:04:05`)),
 			}
 			return fsm.Message{
 				Text: text,
@@ -413,6 +418,7 @@ func (od *operationsDialog) operations() {
 				return withdrawalSendReturnScreenShot, nil
 			}
 			if strings.Contains(pushedButton, "Contact support") || strings.Contains(pushedButton, "✉️ Contactar soporte") {
+				msgr.SendMessageToUser(user.TgID, []string{"Escribe tu mensaje"}, [][]string{{"🔙 Volver"}})
 				return supportChatState, nil
 			}
 			return withdrawalReturn, nil
@@ -420,17 +426,14 @@ func (od *operationsDialog) operations() {
 
 	od.AddState(withdrawalSendReturnScreenShot,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
-			text := []string{}
+
 			buttonList := [][]string{}
-			if lang == "es" {
-				text = []string{"Envíe una captura de pantalla de la devolución de fondos."}
-				buttonList = append(buttonList, []string{"🔙 Volver"})
-			} else {
-				text = []string{"Send a screenshot of the return of funds."}
-				buttonList = append(buttonList, []string{"🔙 Back"})
-			}
+			text := []string{"Envíe una captura de pantalla de la devolución de fondos."}
+			buttonList = append(buttonList, []string{"🔙 Volver"})
+
 			return fsm.Message{
-				Text: text,
+				Text:       text,
+				ButtonList: buttonList,
 			}
 		},
 		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
@@ -440,10 +443,6 @@ func (od *operationsDialog) operations() {
 			return withdrawalReturn, nil
 		})
 	od.SetPhotoCallback(withdrawalSendReturnScreenShot, func(user *models.User, msgr fsm.Messenger, fileLink string) (string, error) {
-		threadID, err := od.db.GetSupportTopicIDByUserID(user.ID)
-		if err != nil {
-			return withdrawalSendReturnScreenShot, err
-		}
 		filePath, err := msgr.GetPictureLink(fileLink)
 		if err != nil {
 			log.Println(err)
@@ -469,9 +468,9 @@ func (od *operationsDialog) operations() {
 			log.Println(err)
 			return withdrawalSendReturnScreenShot, nil
 		}
-		msgr.SendMessageToSupport(threadID, []string{
+		msgr.SendMessageToSupport(user.ID, []string{
 			"Solicitud de reembolso",
-			fmt.Sprintf("Fecha de contratación de la deuda %s", w.UpdatedAt.Format("2006\\-01\\-02 15:04:05")),
+			fmt.Sprintf("Fecha de contratación de la deuda %s", w.UpdatedAt.Format("2006-01-02 15:04:05")),
 			fmt.Sprintf("Cantidad PEN: %d", w.Value),
 			fmt.Sprintf("Número de teléfono para salida: %s", w.PhoneNumber),
 			fmt.Sprintf("Sistema de pago: %s", w.EWallet),
@@ -479,9 +478,26 @@ func (od *operationsDialog) operations() {
 		}, []messanger.ButtonWithCallback{
 			{Text: "✅ Aprobar", CallbackData: callbacker.BuildCallbacker(callbacker.Refund, callbacker.OK)},
 			{Text: "❌ Rechazar", CallbackData: callbacker.BuildCallbacker(callbacker.Refund, callbacker.Decline)},
-		}, messanger.WithPhoto(filePath))
-		return withdrawalSendReturnScreenShot, nil
+		}, messanger.WithFilePath(filePath))
+		return withdrawalReturnConfirmation, nil
 	})
+
+	od.AddState(withdrawalReturnConfirmation,
+		func(user *models.User, msgr fsm.Messenger) fsm.Message {
+
+			return fsm.Message{
+				Text: []string{"Su devolución está siendo procesada"},
+				ButtonList: [][]string{
+					{"🔙 Volver"},
+				},
+			}
+
+		},
+		func(user *models.User, msgr fsm.Messenger, pushedButton string) (string, error) {
+			msgr.SendMessageToSupport(user.ID, []string{pushedButton}, nil)
+			return withdrawalReturnConfirmation, nil
+		},
+	)
 
 	od.AddState(withdrawalReturnRefundApproved,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {

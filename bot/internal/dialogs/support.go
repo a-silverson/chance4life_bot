@@ -4,14 +4,14 @@ import (
 	"bot/internal/fsm"
 	"bot/internal/messanger"
 	"bot/internal/models"
+	"fmt"
 	"log"
 	"strings"
-	"text/template"
 )
 
 type supportDialog struct {
-	db               Db
-	userInfoTemplate *template.Template
+	db Db
+	// userInfoTemplate *template.Template
 	FsmInterface
 }
 
@@ -30,7 +30,7 @@ func (s supportDialog) initSupportDialog(db Db) (*supportDialog, error) {
 	s.AddState(supportChatState,
 		func(user *models.User, msgr fsm.Messenger) fsm.Message {
 			return fsm.Message{
-				Text: []string{`Espera una respuesta...`},
+				// Text: []string{`Espera una respuesta...`},
 				ButtonList: [][]string{
 					{"🔙 Volver"}},
 			}
@@ -46,18 +46,38 @@ func (s supportDialog) initSupportDialog(db Db) (*supportDialog, error) {
 			}
 
 			msgr.SendMessageToSupport(user.ID, []string{pushedButton}, nil)
+			buttons := [][]string{
+				{"🔙 Volver"},
+			}
+			msgr.SendMessageToUser(user.ID, []string{}, buttons)
 			return "", nil
 		},
 	)
-	s.SetPhotoCallback(supportChatState, func(user *models.User, msgr fsm.Messenger, fileLink string) (string, error) {
-		thread, err := db.GetSupportTopicIDByUserID(user.TgID)
+	s.SetPhotoCallback(supportChatState, func(user *models.User, msgr fsm.Messenger, fileID string) (string, error) {
+		filePath, err := msgr.GetPictureLink(fileID)
 		if err != nil {
 			log.Println(err.Error())
 			return supportChatState, nil
 		}
-		msgr.SendMessageToSupport(thread, nil, nil, messanger.WithPhoto(fileLink))
+		msgr.SendMessageToSupport(user.ID, nil, nil, messanger.WithFilePath(filePath))
+		buttons := [][]string{
+			{"🔙 Volver"},
+		}
+		msgr.SendMessageToUser(user.ID, []string{}, buttons)
 		return supportChatState, nil
 	})
-
+	s.SetDocCallback(supportChatState, func(user *models.User, msgr fsm.Messenger, docID string) (string, error) {
+		filePath, err := msgr.GetPictureLink(docID)
+		if err != nil {
+			log.Println(err.Error())
+			return supportChatState, nil
+		}
+		fmt.Println(filePath)
+		buttons := [][]string{
+			{"🔙 Volver"},
+		}
+		msgr.SendMessageToUser(user.ID, []string{}, buttons)
+		return supportChatState, nil
+	})
 	return &s, nil
 }

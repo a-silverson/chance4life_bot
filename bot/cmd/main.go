@@ -55,7 +55,8 @@ func main() {
 	for {
 		user := &models.User{}
 		var contact *fsm.Contact
-		fileLink := ""
+		photoID := ""
+		docID := ""
 		messageText := ""
 		select {
 		case update := <-updates:
@@ -74,7 +75,10 @@ func main() {
 
 			if len(update.Message.Photo) > 0 {
 				maxPhoto := update.Message.Photo[len(update.Message.Photo)-1]
-				fileLink = maxPhoto.FileID
+				photoID = maxPhoto.FileID
+			}
+			if update.Message.Document != nil {
+				docID = update.Message.Document.FileID
 			}
 			if update.Message.Contact != nil {
 				contact = &fsm.Contact{
@@ -88,7 +92,8 @@ func main() {
 
 		state, err := d.Process(user, m, fsm.Event{
 			Text:    messageText,
-			Pic:     fileLink,
+			PhotoID: photoID,
+			DocID:   docID,
 			Contact: contact,
 		})
 		if err != nil {

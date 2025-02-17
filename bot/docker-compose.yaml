@@ -1,0 +1,19 @@
+services:
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bot
+    restart: always
+    volumes:
+      - ./:/app
+    ports:
+      - "80:8080" 
+      - "443:443" 
+
+#     networks:
+#       - crm-network
+
+# networks:
+#   crm-network:
+#     driver: host
